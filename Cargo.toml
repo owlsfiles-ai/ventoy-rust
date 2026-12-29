@@ -1,0 +1,12 @@
+[package]
+name = "ventoy-rust"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Original Rust seed inspired by Ventoy: image scan, partition planning, and ventoy.json validation. No bootloader, no raw device writing."
+repository = "https://github.com/owlsfiles-ai/ventoy-rust"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
