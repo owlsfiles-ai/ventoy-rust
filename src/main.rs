@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 pub const UPSTREAM_REFERENCE: &str = "Ventoy v1.1.19 (2026-12-04)";
+mod install;
+
 const MIB: u64 = 1024 * 1024;
 const EFI_PART_MIB: u64 = 32;
 const MIN_DATA_MIB: u64 = 64;
@@ -226,7 +228,7 @@ fn json_escape(s: &str) -> String {
 }
 
 // ---------- SHA-256 (original std-only implementation, for catalog) ----------
-struct Sha256 { h: [u32; 8], buf: [u8; 64], buflen: usize, total: u64 }
+pub(crate) struct Sha256 { h: [u32; 8], buf: [u8; 64], buflen: usize, total: u64 }
 const K256: [u32; 64] = [
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -238,7 +240,7 @@ const K256: [u32; 64] = [
     0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
 ];
 impl Sha256 {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { h: [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],
                buf: [0; 64], buflen: 0, total: 0 }
     }
@@ -264,7 +266,7 @@ impl Sha256 {
         }
         for (hi, v) in h.iter_mut().zip([a, b, c, d, e, f, g, hh]) { *hi = hi.wrapping_add(v); }
     }
-    fn update(&mut self, mut data: &[u8]) {
+    pub(crate) fn update(&mut self, mut data: &[u8]) {
         self.total = self.total.wrapping_add(data.len() as u64);
         if self.buflen > 0 {
             let take = (64 - self.buflen).min(data.len());
@@ -276,7 +278,7 @@ impl Sha256 {
         while data.len() >= 64 { Self::block(&mut self.h, &data[..64]); data = &data[64..]; }
         if !data.is_empty() { self.buf[..data.len()].copy_from_slice(data); self.buflen = data.len(); }
     }
-    fn finish(mut self) -> String {
+    pub(crate) fn finish(mut self) -> String {
         let bitlen = self.total.wrapping_mul(8);
         self.update(&[0x80]);
         while self.buflen != 56 { self.update(&[0]); }
@@ -289,7 +291,7 @@ impl Sha256 {
 }
 #[cfg(test)]
 fn sha256_hex(data: &[u8]) -> String { let mut s = Sha256::new(); s.update(data); s.finish() }
-fn sha256_file(path: &Path) -> Result<String, String> {
+pub(crate) fn sha256_file(path: &Path) -> Result<String, String> {
     let mut f = fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
     let mut s = Sha256::new();
     let mut chunk = [0u8; 65536];
@@ -930,10 +932,12 @@ fn preflight(root: &Path) -> Result<(Vec<String>, Report), String> {
 // ---------- CLI ----------
 // Exit codes: 0 ok, 1 validation/planning failure, 2 usage or I/O error.
 const USAGE: &str = "\
-ventoy-rust 0.1.0 — original Rust seed inspired by Ventoy (reference: Ventoy v1.1.19, 2026-12-04)
-NOT bootable Ventoy: no bootloader, and it NEVER writes to block devices or any file.
+ventoy-rust 0.2.0 — Ventoy rewrite in Rust (upstream boot payload: Ventoy v1.1.19, GPL)
+install-image builds a bootable disk image FILE (never a real device).
 
 USAGE:
+  ventoy-rust install-image <out.img> --size-mib N [--gpt|--mbr] [--iso FILE]... [--force]
+  ventoy-rust verify-image <img>               verify partitions, payload hash, ISO list
   ventoy-rust scan <dir>                       list iso/wim/img/vhd/vhdx/efi/vtoy images
   ventoy-rust plan --size-bytes N [--style gpt|mbr] [--reserve-mib N]
   ventoy-rust config <dir>                     print a ventoy.json skeleton
@@ -957,7 +961,9 @@ fn run(args: &[String]) -> u8 {
     };
     match cmd {
         "--help" | "-h" | "help" => { println!("{USAGE}"); 0 }
-        "--version" | "-V" => { println!("ventoy-rust 0.1.0 (upstream reference: {UPSTREAM_REFERENCE})"); 0 }
+        "--version" | "-V" => { println!("ventoy-rust 0.2.0 (upstream reference: {UPSTREAM_REFERENCE})"); 0 }
+        "install-image" => install::install_image(&args[1..]),
+        "verify-image" => install::verify_image(&args[1..]),
         "scan" => {
             let Some(dir) = args.get(1) else { eprintln!("usage: scan <dir>"); return 2; };
             if args.len() > 2 { eprintln!("usage: scan <dir>"); return 2; }

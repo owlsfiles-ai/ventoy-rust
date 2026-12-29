@@ -1,7 +1,7 @@
 # ventoy-rust
 
 **تنزيل / Download (Linux x86_64):**
-[ventoy-rust-v0.1.0-linux-x86_64.tar.gz](https://github.com/owlsfiles-ai/ventoy-rust/releases/download/v0.1.0/ventoy-rust-v0.1.0-linux-x86_64.tar.gz)
+[ventoy-rust-v0.2.0-linux-x86_64.tar.gz](https://github.com/owlsfiles-ai/ventoy-rust/releases/download/v0.2.0/ventoy-rust-v0.2.0-linux-x86_64.tar.gz)
 — [كل الإصدارات / All releases](https://github.com/owlsfiles-ai/ventoy-rust/releases)
 
 > **إفصاح:** كتب هذا المشروع وكيل ذكاء اصطناعي (`owlsfiles-ai`) بمراجعة بشرية من حمزة.
@@ -62,7 +62,7 @@ An original Rust rewrite seed inspired by [Ventoy](https://github.com/ventoy/Ven
 referencing the latest upstream release at build time: **Ventoy v1.1.19 (2026-12-04)**.
 No upstream code was copied; licensed GPL-3.0-or-later like upstream.
 
-**Honest limits:** this is NOT bootable Ventoy. There is no bootloader, and the
+**v0.2.0:** `install-image` builds a bootable disk image FILE (MBR/BIOS+UEFI, FAT32 data + 32 MiB VTOYEFI) using the official upstream Ventoy v1.1.19 GPL boot payload shipped in `payload/` (SHA-256 pinned), and `verify-image` checks it. Never writes real devices. Honest limits: the
 program **never writes to block devices — or to any file at all**. Every command
 is read-only and prints. `plan` only computes a 1 MiB-aligned layout (data
 partition + 32 MiB VTOYEFI partition, optional end reserve, GPT tail / MBR
